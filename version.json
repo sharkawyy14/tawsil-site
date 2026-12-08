@@ -1,0 +1,14 @@
+{
+  "version": 66,
+  "files": [
+    "sw.js",
+    "index.html",
+    "app.js",
+    "style.css",
+    "config.js",
+    "backend.js",
+    "manifest.webmanifest",
+    "icon-192.png",
+    "icon-512.png"
+  ]
+}
