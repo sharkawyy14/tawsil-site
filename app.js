@@ -141,7 +141,7 @@ document.addEventListener('click', function (ev) {
 /* الشحنة «مع المندوب» = لسه ما اتقفلتش: معاه أو في الطريق. أول ما تتسلّم أو تفشل أو ترجع للتاجر بتخرج من قايمة شغله. */
 const OPEN_WITH_RIDER = ['picked', 'out'];
 /* رقم نسخة الواجهة — بيتزود مع كل إصدار، وبيظهر في الإعدادات عشان نعرف الجهاز شايل أنهي نسخة */
-const APP_BUILD = 86;
+const APP_BUILD = 87;
 /* والقايمة التانية (التسليمات) بتاخد المقفول كله: اتسلّم أو اترفض أو رجع للتاجر — القايمتين متكاملتين */
 const CLOSED_OUTCOMES = ['delivered', 'failed'];
 
@@ -542,9 +542,9 @@ export function mountApp(root, opts) {
             '<h2>تسجيل الدخول</h2>' +
             '<p class="tp-hint">ادخل بالإيميل وكلمة السر اللي المسؤول عملك.</p>' +
             '<div class="tp-field"><label for="tp-login-email">الإيميل أو اسم المستخدم</label>' +
-            '<input id="tp-login-email" dir="ltr" inputmode="email" autocomplete="username" placeholder="name@example.com أو اسم المستخدم" value="' + esc(loginPrefill()) + '" /></div>' +
+            '<input id="tp-login-email" dir="ltr" inputmode="email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="name@example.com أو اسم المستخدم" value="' + esc(loginPrefill()) + '" /></div>' +
             '<div class="tp-field"><label for="tp-login-password">كلمة السر</label>' +
-            '<div class="tp-pass"><input id="tp-login-password" type="password" dir="ltr" autocomplete="current-password" placeholder="••••••••" />' +
+            '<div class="tp-pass"><input id="tp-login-password" type="password" dir="ltr" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="••••••••" />' +
             '<button type="button" class="tp-eye" data-act="toggle-login-pass" aria-label="إظهار كلمة السر">👁</button></div></div>' +
             (A.error ? '<div class="tp-warn-line">' + esc(A.error) + '</div>' : '') +
             (A.needUpdate && downloadPage() ? '<a class="tp-btn tp-btn-primary tp-btn-block" href="' + esc(downloadPage()) + '" target="_blank" rel="noopener">افتح صفحة التحميل</a>' : '') +
