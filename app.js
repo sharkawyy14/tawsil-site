@@ -141,7 +141,7 @@ document.addEventListener('click', function (ev) {
 /* الشحنة «مع المندوب» = لسه ما اتقفلتش: معاه أو في الطريق. أول ما تتسلّم أو تفشل أو ترجع للتاجر بتخرج من قايمة شغله. */
 const OPEN_WITH_RIDER = ['picked', 'out'];
 /* رقم نسخة الواجهة — بيتزود مع كل إصدار، وبيظهر في الإعدادات عشان نعرف الجهاز شايل أنهي نسخة */
-const APP_BUILD = 77;
+const APP_BUILD = 78;
 /* والقايمة التانية (التسليمات) بتاخد المقفول كله: اتسلّم أو اترفض أو رجع للتاجر — القايمتين متكاملتين */
 const CLOSED_OUTCOMES = ['delivered', 'failed'];
 
@@ -351,9 +351,18 @@ export function mountApp(root, opts) {
     function save() { persist = saveState(data); }
     function merchantOf(o) { return data.merchants.find((m) => m.id === o.merchantId) || { name: '—', fee: 0, commission: 0 }; }
     function riderOf(id) { return data.riders.find((r) => r.id === id) || null; }
+    /* التصفير: الشحنات المقفولة قبل تاريخ تصفير التاجر مش بتظهر له، والمسؤول بيشوف كل حاجة */
+    function afterReset(o, kind, id) {
+        const cut = resetCutoff(kind, id);
+        if (!cut) return true;
+        const closed = CLOSED_OUTCOMES.includes(o.status) || o.status === 'returned';
+        if (!closed) return true;
+        const t = new Date(o.deliveredAt || closedAt(o) || o.createdAt).getTime();
+        return !(isFinite(t) && t < cut);
+    }
     function visibleOrders() {
         let list = data.orders.slice();
-        if (S.role === 'merchant') list = list.filter((o) => o.merchantId === S.merchantId);
+        if (S.role === 'merchant') list = list.filter((o) => o.merchantId === S.merchantId && afterReset(o, 'merchant', S.merchantId));
         return list.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
     }
     function setStatus(order, status, note) {
@@ -490,7 +499,7 @@ export function mountApp(root, opts) {
         return isFinite(t) && t >= start.getTime();
     }
     function statement(merchantId) {
-        const all = data.orders.filter((o) => o.merchantId === merchantId);
+        const all = data.orders.filter((o) => o.merchantId === merchantId && afterReset(o, 'merchant', merchantId));
         const done = all.filter((o) => o.status === 'delivered');
         const collected = done.reduce((s, o) => s + o.cod, 0);
         const fees = done.reduce((s, o) => s + o.fee + o.commission, 0);
