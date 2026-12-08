@@ -141,7 +141,7 @@ document.addEventListener('click', function (ev) {
 /* الشحنة «مع المندوب» = لسه ما اتقفلتش: معاه أو في الطريق. أول ما تتسلّم أو تفشل أو ترجع للتاجر بتخرج من قايمة شغله. */
 const OPEN_WITH_RIDER = ['picked', 'out'];
 /* رقم نسخة الواجهة — بيتزود مع كل إصدار، وبيظهر في الإعدادات عشان نعرف الجهاز شايل أنهي نسخة */
-const APP_BUILD = 79;
+const APP_BUILD = 80;
 /* والقايمة التانية (التسليمات) بتاخد المقفول كله: اتسلّم أو اترفض أو رجع للتاجر — القايمتين متكاملتين */
 const CLOSED_OUTCOMES = ['delivered', 'failed'];
 
@@ -2201,6 +2201,8 @@ export function mountApp(root, opts) {
             over.appendChild(card);
             document.body.classList.add('tp-modal-open');
         }
+        /* لو مفيش تأكيد مفتوح، القفل بيتشال — وإلا الصفحة بتقفل النزول بعد أول تأكيد */
+        if (!document.querySelector('.tp-modal')) document.body.classList.remove('tp-modal-open');
     }
 
     /* ---------- events ---------- */
