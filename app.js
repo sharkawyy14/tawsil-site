@@ -141,7 +141,7 @@ document.addEventListener('click', function (ev) {
 /* الشحنة «مع المندوب» = لسه ما اتقفلتش: معاه أو في الطريق. أول ما تتسلّم أو تفشل أو ترجع للتاجر بتخرج من قايمة شغله. */
 const OPEN_WITH_RIDER = ['picked', 'out'];
 /* رقم نسخة الواجهة — بيتزود مع كل إصدار، وبيظهر في الإعدادات عشان نعرف الجهاز شايل أنهي نسخة */
-const APP_BUILD = 75;
+const APP_BUILD = 76;
 /* والقايمة التانية (التسليمات) بتاخد المقفول كله: اتسلّم أو اترفض أو رجع للتاجر — القايمتين متكاملتين */
 const CLOSED_OUTCOMES = ['delivered', 'failed'];
 
@@ -1653,11 +1653,6 @@ export function mountApp(root, opts) {
             '<div><b>' + money(sum.settled) + '</b><span>اتسلّم للمسؤول</span></div>' +
             '</div></div>';
 
-        html += '<div class="tp-row-btns tp-row-nav">' +
-            '<button type="button" class="tp-btn tp-btn-primary" data-act="go" data-view="assigned">المسندة ليّ · ' + nf(openPlain.length) + '</button>' +
-            '<button type="button" class="tp-btn" data-act="go" data-view="deliveries">الشحنات اللي اتسلّمت · ' + nf(deliveredAll.length) + '</button>' +
-            '</div>';
-        html += '<button type="button" class="tp-btn tp-btn-block tp-post-entry" data-act="go" data-view="postponed">الشحنات المؤجلة · ' + nf(postponed.length) + '</button>';
         return html;
     }
 
