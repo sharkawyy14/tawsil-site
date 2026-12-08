@@ -141,7 +141,7 @@ document.addEventListener('click', function (ev) {
 /* الشحنة «مع المندوب» = لسه ما اتقفلتش: معاه أو في الطريق. أول ما تتسلّم أو تفشل أو ترجع للتاجر بتخرج من قايمة شغله. */
 const OPEN_WITH_RIDER = ['picked', 'out'];
 /* رقم نسخة الواجهة — بيتزود مع كل إصدار، وبيظهر في الإعدادات عشان نعرف الجهاز شايل أنهي نسخة */
-const APP_BUILD = 68;
+const APP_BUILD = 71;
 /* والقايمة التانية (التسليمات) بتاخد المقفول كله: اتسلّم أو اترفض أو رجع للتاجر — القايمتين متكاملتين */
 const CLOSED_OUTCOMES = ['delivered', 'failed'];
 
@@ -896,18 +896,18 @@ export function mountApp(root, opts) {
     function callBtn(phone) {
         const n = String(phone == null ? '' : phone).replace(/[^\d+]/g, '');
         if (!n) return '';
-        let h = '<button type="button" class="tp-callbtn" data-act="call-open" data-call="' + esc(n) + '">اتصل بالعميل</button>';
-        if (S.callShow && S.callNum === n) {
-            h += '<div class="tp-callpanel">' +
-                '<div class="tp-callnum" dir="ltr">' + esc(n) + '</div>' +
-                '<div class="tp-row-btns">' +
-                '<a class="tp-btn tp-btn-primary" href="tel:' + esc(n) + '" data-call="' + esc(n) + '">اتصل</a>' +
-                '<button type="button" class="tp-btn" data-act="call-copy" data-call="' + esc(n) + '">انسخ الرقم</button>' +
-                '<button type="button" class="tp-btn" data-act="call-close">إغلاق</button>' +
-                '</div>' +
-                '</div>';
-        }
-        return h;
+        return '<button type="button" class="tp-callbtn" data-act="call-open" data-call="' + esc(n) + '">اتصل بالعميل</button>';
+    }
+
+    /* لوحة الرقم: اتصال ونسخ بس، وبتاخد عرض الكارت كله تحت بيانات الشحنة */
+    function callPanelHtml(phone) {
+        const n = String(phone == null ? '' : phone).replace(/[^\d+]/g, '');
+        if (!n || !S.callShow || S.callNum !== n) return '';
+        return '<div class="tp-callpanel">' +
+            '<div class="tp-row-btns">' +
+            '<a class="tp-btn tp-btn-primary" href="tel:' + esc(n) + '" data-call="' + esc(n) + '">اتصال</a>' +
+            '<button type="button" class="tp-btn" data-act="call-copy" data-call="' + esc(n) + '">انسخ الرقم</button>' +
+            '</div></div>';
     }
 
     function orderView() {
@@ -939,6 +939,7 @@ export function mountApp(root, opts) {
             (S.role === 'admin' ? '<div><span>عمولة تحصيل</span><b>' + money(o.commission) + (o.commissionMode ? ' <small class="tp-sub">(' + esc(commissionLabel(o.commissionMode, o.commissionValue)) + ')</small>' : '') + '</b></div>' : '') +
             (S.role === 'admin' ? '<div><span>أجر المندوب</span><b>' + money(o.riderFee || 0) + '</b></div>' : '') +
             '</div>';
+        if (S.role === 'rider') html += callPanelHtml(o.phone);
         if (o.reason) html += '<div class="tp-warn-line">سبب الفشل: ' + esc(o.reason) + '</div>';
         if (o.deliveryPhoto) {
             const pu = S.proofUrls[o.deliveryPhoto];
@@ -1663,7 +1664,7 @@ export function mountApp(root, opts) {
         html += refreshBar();
         html += active.length
             ? active.map(riderOrderCard).join('')
-            : '<p class="tp-empty">مفيش شحنات مسندة ليك دلوقتي. المسؤول بيسندلك الشحنات.</p>';
+            : '<p class="tp-empty">مفيش شحنات مسندة ليك دلوقتي.</p>';
         return html;
     }
 
@@ -1680,7 +1681,7 @@ export function mountApp(root, opts) {
         html += refreshBar();
         html += list.length
             ? list.map(riderOrderCard).join('')
-            : '<p class="tp-empty">مفيش شحنات مؤجلة دلوقتي. اللي تأجّله بيظهر هنا.</p>';
+            : '<p class="tp-empty">مفيش شحنات مؤجلة دلوقتي.</p>';
         return html;
     }
 
@@ -1692,7 +1693,7 @@ export function mountApp(root, opts) {
         let html = '<h2 class="tp-h2">الشحنات اللي اتسلّمت</h2>';
         html += refreshBar();
         if (!closed.length) {
-            html += '<p class="tp-empty">لسه مفيش شحنات اتسلّمت. اللي بتسلّمه بيظهر هنا.</p>';
+            html += '<p class="tp-empty">لسه مفيش شحنات اتسلّمت.</p>';
             return html;
         }
         html += '<div class="tp-done-list">' + closed.map((o) => {
@@ -2078,7 +2079,7 @@ export function mountApp(root, opts) {
             return '<div class="tp-app">' + loginView() + '</div>';
         }
         const canBack = !!(S.hist && S.hist.length);
-        let html = '<div class="tp-app">';
+        let html = '<div class="tp-app' + (S.role === 'rider' ? ' tp-rider-mode' : '') + '">';
         html += '<header class="tp-appbar">' +
             (canBack ? '<button type="button" class="tp-backbtn" data-act="back" aria-label="رجوع">→</button>' : '<div class="tp-appdot"></div>') +
             '<div class="tp-titles"><div class="tp-title">' + esc(viewTitle()) + '</div>' +
@@ -2163,11 +2164,11 @@ export function mountApp(root, opts) {
         }
         if (act === 'call-open') {
             const num = el.getAttribute('data-call') || '';
+            /* الضغط على «اتصل بالعميل» بيفتح لوحة فيها اتصال ونسخ بس، والضغط تاني بيقفلها */
+            if (S.callShow && S.callNum === num) { S.callShow = false; S.callNum = ''; render(); return; }
             S.callNum = num;
             S.callShow = true;
-            copyText(num);
             render();
-            toast('الرقم اتنسخ: ' + num);
             return;
         }
         if (act === 'call-copy') {
@@ -2862,7 +2863,7 @@ export function mountApp(root, opts) {
 
     function commitOrder() {
         const d = S.pendingOrder;
-        if (!d) return;
+        if (!d) { toast('مفيش شحنة جاهزة للحفظ — جرّب تاني'); render(); return; }
         const merchant = data.merchants.find((m) => m.id === d.merchantId);
         if (!merchant) { S.pendingOrder = null; toast('مش لاقي حساب التاجر — سجّل دخول تاني'); render(); return; }
         S.pendingOrder = null;
@@ -2929,7 +2930,7 @@ export function mountApp(root, opts) {
         S.lastCode = code || '';
         if (S.role === 'merchant') { S.view = 'new'; render(); window.scrollTo({ top: 0 }); return; }
         S.view = 'orders';
-        toast(code ? 'الأوردر اتسجل: ' + code : 'الأوردر اتسجل');
+        toast(code ? 'الأوردر اتسجل: ' + code : 'الشحنة اتبعتت للسيرفر بس مش ظاهرة في القايمة — اضغط «تحديث الشحنات»');
         window.scrollTo({ top: 0 });
     }
 

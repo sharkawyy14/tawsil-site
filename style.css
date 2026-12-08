@@ -558,9 +558,14 @@ input, textarea { unicode-bidi: plaintext; }
 
 /* ---------- لوحة الاتصال: الرقم كبير + انسخ + اتصل ---------- */
 .tp-callpanel { margin-block-start: 10px; padding: 12px; border: 1px solid var(--hairline); border-radius: 14px; background: #FFF8F0; }
-.tp-callnum { font-size: 26px; font-weight: 900; letter-spacing: 1px; text-align: center; margin-block-end: 10px; color: #14100D; }
 .tp-callpanel .tp-row-btns { margin-block-start: 0; }
-.tp-callpanel .tp-btn { flex: 1 1 auto; }
+.tp-callpanel .tp-btn { flex: 1 1 auto; font-weight: 400; }
 .tp-verline { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center;
     background: #14100D; color: #F4EFEC; border-radius: 12px; padding: 10px 12px; font-size: 13px; font-weight: 700; margin-block-end: 10px; }
 .tp-verline b { color: var(--brand); }
+
+/* وضع المندوب: لافتات وأزرار بس — مفيش جُمل شرح */
+.tp-rider-mode .tp-hint,
+.tp-rider-mode .tp-count,
+.tp-rider-mode .tp-price-note,
+.tp-rider-mode .tp-refresh span { display: none !important; }
