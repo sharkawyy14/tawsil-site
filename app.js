@@ -75,24 +75,6 @@ function mapsHref(o) {
 /* جوه التطبيق الـ WebView بيسلّم اللينك الخارجي لتطبيق الخرايط، لكن target=_blank بيتوه فيه.
    بنمسك الضغطة هنا: جوّا التطبيق نفتح في نفس الإطار (الـ WebView بيحوّلها لتطبيق الخرايط)،
    وبرّا التطبيق نفتح تاب جديد زي أي لينك عادي. */
-/* زرار الاتصال: اللينك tel: عادي، ولو التطبيق فيه جسر بننادي عليه مباشرة.
-   كده الشغلة بتشتغل حتى لو الـ WebView نسخة قديمة أو الصفحة اتفتحت في المتصفح. */
-function callBtn(phone) {
-    const n = String(phone == null ? '' : phone).replace(/[^\d+]/g, '');
-    if (!n) return '';
-    let h = '<button type="button" class="tp-callbtn" data-act="call-open" data-call="' + esc(n) + '">اتصل بالعميل</button>';
-    if (S.callShow && S.callNum === n) {
-        h += '<div class="tp-callpanel">' +
-            '<div class="tp-callnum" dir="ltr">' + esc(n) + '</div>' +
-            '<div class="tp-row-btns">' +
-            '<a class="tp-btn tp-btn-primary" href="tel:' + esc(n) + '" data-call="' + esc(n) + '">اتصل</a>' +
-            '<button type="button" class="tp-btn" data-act="call-copy" data-call="' + esc(n) + '">انسخ الرقم</button>' +
-            '<button type="button" class="tp-btn" data-act="call-close">إغلاق</button>' +
-            '</div>' +
-            '</div>';
-    }
-    return h;
-}
 /* نسخ الرقم: المحاولة الأولى بالمتصفح، ولو مرفوضة بنستخدم خانة مخفية */
 function copyText(txt) {
     const v = String(txt || '');
@@ -159,7 +141,7 @@ document.addEventListener('click', function (ev) {
 /* الشحنة «مع المندوب» = لسه ما اتقفلتش: معاه أو في الطريق. أول ما تتسلّم أو تفشل أو ترجع للتاجر بتخرج من قايمة شغله. */
 const OPEN_WITH_RIDER = ['picked', 'out'];
 /* رقم نسخة الواجهة — بيتزود مع كل إصدار، وبيظهر في الإعدادات عشان نعرف الجهاز شايل أنهي نسخة */
-const APP_BUILD = 67;
+const APP_BUILD = 68;
 /* والقايمة التانية (التسليمات) بتاخد المقفول كله: اتسلّم أو اترفض أو رجع للتاجر — القايمتين متكاملتين */
 const CLOSED_OUTCOMES = ['delivered', 'failed'];
 
@@ -906,6 +888,26 @@ export function mountApp(root, opts) {
             html += '</section>';
         }
         return html;
+    }
+
+    /* زرار الاتصال: اللينك tel: عادي، ولو التطبيق فيه جسر بننادي عليه مباشرة.
+       كده الشغلة بتشتغل حتى لو الـ WebView نسخة قديمة أو الصفحة اتفتحت في المتصفح.
+       (جوه التطبيق، عشان يشوف حالة لوحة الرقم S) */
+    function callBtn(phone) {
+        const n = String(phone == null ? '' : phone).replace(/[^\d+]/g, '');
+        if (!n) return '';
+        let h = '<button type="button" class="tp-callbtn" data-act="call-open" data-call="' + esc(n) + '">اتصل بالعميل</button>';
+        if (S.callShow && S.callNum === n) {
+            h += '<div class="tp-callpanel">' +
+                '<div class="tp-callnum" dir="ltr">' + esc(n) + '</div>' +
+                '<div class="tp-row-btns">' +
+                '<a class="tp-btn tp-btn-primary" href="tel:' + esc(n) + '" data-call="' + esc(n) + '">اتصل</a>' +
+                '<button type="button" class="tp-btn" data-act="call-copy" data-call="' + esc(n) + '">انسخ الرقم</button>' +
+                '<button type="button" class="tp-btn" data-act="call-close">إغلاق</button>' +
+                '</div>' +
+                '</div>';
+        }
+        return h;
     }
 
     function orderView() {
@@ -1948,7 +1950,7 @@ export function mountApp(root, opts) {
             html += '<p class="tp-hint">الصورة اترفعت وهتتحفظ مع الشحنة، وتظهر للمسؤول والتاجر في تفاصيل الشحنة.</p>' +
                 '<button type="button" class="tp-btn tp-btn-sm tp-btn-block" data-act="proof-cam" data-id="' + o.id + '">غيّر الصورة</button>';
         } else {
-                '<button type="button" class="tp-btn tp-btn-block" data-act="proof-cam" data-id="' + o.id + '">' + (busy ? 'بنرفع الصورة…' : 'صوّر عند الباب') + '</button>';
+            html += '<button type="button" class="tp-btn tp-btn-block" data-act="proof-cam" data-id="' + o.id + '">' + (busy ? 'بنرفع الصورة…' : 'صوّر عند الباب') + '</button>';
         }
         if (S.camFor === o.id) {
             html += '<div class="tp-cam">' +
