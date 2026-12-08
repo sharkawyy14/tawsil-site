@@ -141,7 +141,7 @@ document.addEventListener('click', function (ev) {
 /* الشحنة «مع المندوب» = لسه ما اتقفلتش: معاه أو في الطريق. أول ما تتسلّم أو تفشل أو ترجع للتاجر بتخرج من قايمة شغله. */
 const OPEN_WITH_RIDER = ['picked', 'out'];
 /* رقم نسخة الواجهة — بيتزود مع كل إصدار، وبيظهر في الإعدادات عشان نعرف الجهاز شايل أنهي نسخة */
-const APP_BUILD = 76;
+const APP_BUILD = 77;
 /* والقايمة التانية (التسليمات) بتاخد المقفول كله: اتسلّم أو اترفض أو رجع للتاجر — القايمتين متكاملتين */
 const CLOSED_OUTCOMES = ['delivered', 'failed'];
 
@@ -313,6 +313,7 @@ export function mountApp(root, opts) {
         camFor: '',
         confirmDeliver: '',
         confirmArrive: '',
+        confirmReset: '',
         pendingOrder: null,
         confirmPost: null,
         lastCode: '',
@@ -543,9 +544,57 @@ export function mountApp(root, opts) {
             '</div></div>';
     }
 
+    /* التصفير: تاريخ قطع لكل مندوب ولكل تاجر، وواحد لصفحة المسؤول. الشحنات نفسها مش بتتمسح ولا بتتعدل. */
+    function resetCutoff(kind, id) {
+        const list = (data.resets || []).filter((r) => r.kind === kind && (kind === 'admin' || r.targetId === id));
+        if (!list.length) return 0;
+        return list.reduce((mx, r) => Math.max(mx, new Date(r.at).getTime() || 0), 0);
+    }
+    /* الشحنات المقفولة قبل التصفير بتختفي من شاشات المندوب والتاجر؛ الشحنات اللي لسه شغالة بتفضل ظاهرة */
+    function applyResets() {
+        if (!data || !data.orders) return;
+        if (S.role === 'admin') return;
+        const cut = S.role === 'rider' ? resetCutoff('rider', S.riderId) : resetCutoff('merchant', S.merchantId);
+        if (!cut) return;
+        data.orders = data.orders.filter((o) => {
+            const closed = CLOSED_OUTCOMES.includes(o.status) || o.status === 'returned';
+            if (!closed) return true;
+            const t = new Date(o.deliveredAt || closedAt(o) || o.createdAt).getTime();
+            return !(isFinite(t) && t < cut);
+        });
+    }
+    /* صفحة المسؤول: أرقام الداشبورد بس اللي بتتصفّر، وقايمة الأوردرات بتفضل كاملة */
+    function dashOrders() {
+        const cut = resetCutoff('admin', '');
+        let list = visibleOrders();
+        if (cut) list = list.filter((o) => {
+            const closed = CLOSED_OUTCOMES.includes(o.status) || o.status === 'returned';
+            if (!closed) return true;
+            const t = new Date(o.deliveredAt || closedAt(o) || o.createdAt).getTime();
+            return !(isFinite(t) && t < cut);
+        });
+        return list;
+    }
+    function resetSection(kind, id, name) {
+        const cut = resetCutoff(kind, id);
+        const key = (kind === 'rider' ? 'r-' : kind === 'merchant' ? 'm-' : 'a-') + id;
+        let html = '<section class="tp-sec"><h3>' + (kind === 'admin' ? 'تصفير صفحة المسؤول' : 'تصفير حساب ' + (kind === 'rider' ? 'المندوب' : 'التاجر')) + '</h3>';
+        if (cut) html += '<p class="tp-hint">آخر تصفير: ' + fmtWhen(new Date(cut).toISOString()) + '</p>';
+        if (S.confirmReset === key) {
+            html += '<div class="tp-assign-confirm"><p>هتصفّر ' + esc(name) + '؟ الأرقام بتبدأ من الصفر، والشحنات القديمة بتختفي من شاشته. الشحنات نفسها مش بتتمسح.</p>' +
+                '<div class="tp-row-btns"><button type="button" class="tp-btn tp-btn-primary" data-act="reset-confirm" data-kind="' + kind + '" data-id="' + (id || '') + '">أيوه، صفّر</button>' +
+                '<button type="button" class="tp-btn" data-act="reset-cancel">إلغاء</button></div></div>';
+        } else {
+            html += '<button type="button" class="tp-btn tp-btn-block" data-act="reset-ask" data-kind="' + kind + '" data-id="' + (id || '') + '">' + (kind === 'admin' ? 'تصفير صفحة المسؤول' : 'تصفير الحساب') + '</button>';
+        }
+        html += '</section>';
+        return html;
+    }
+
     async function loadRemote() {
         const d = await remote.loadAll();
         data = d;
+        applyResets();
         S.lastLoad = Date.now();
         if (S.role !== 'admin' && !S.merchantId && d.merchants[0]) S.merchantId = d.merchants[0].id;
     }
@@ -766,7 +815,7 @@ export function mountApp(root, opts) {
 
     /* ---------- views ---------- */
     function dashView() {
-        const list = visibleOrders();
+        const list = dashOrders();
         const today = list.filter((o) => isToday(o.createdAt));
         const delivered = today.filter((o) => o.status === 'delivered');
         const failed = today.filter((o) => o.status === 'failed');
@@ -809,6 +858,7 @@ export function mountApp(root, opts) {
         const recent = list.slice(0, 5);
         html += recent.length ? recent.map(orderCard).join('') : '<p class="tp-empty">مفيش أوردرات لسه.</p>';
         html += '</section>';
+        if (S.role === 'admin') html += resetSection('admin', '', 'صفحة المسؤول');
         return html;
     }
 
@@ -1148,6 +1198,7 @@ export function mountApp(root, opts) {
             ? '<ul class="tp-mini">' + hands.map((h) => '<li><div><span>' + nf(h.count) + ' أوردر · ' + money(h.amount) + ' · ' + handoverState(h) + '</span><span>' + fmtWhen(h.confirmedAt || h.at) + '</span></div></li>').join('') + '</ul>'
             : '<p class="tp-empty">مفيش تسليمات كاش مسجلة.</p>';
         html += '</section>';
+        if (S.role === 'admin') html += resetSection('rider', r.id, 'حساب ' + r.name);
         return html;
     }
 
@@ -1408,6 +1459,7 @@ export function mountApp(root, opts) {
             '<p class="tp-hint">سعر الشحنة بيتحدد من منطقة التسليم. ' + (S.role === 'admin' ? 'تقدر تعدل الأسعار من شاشة «أسعار المناطق».' : 'والسعر بيتحسب على التاجر من أسعار المناطق.') + '</p>' +
             '<ul class="tp-mini">' + zoneList().map((z) => '<li><div><span>' + esc(z.name) + '</span><span>' + money(z.price) + '</span></div></li>').join('') + '</ul>' +
             '</section>';
+        if (S.role === 'admin') html += resetSection('merchant', m.id, 'حساب ' + m.name);
         html += '<section class="tp-sec"><h3>كشف حساب</h3>';
         html += '<button type="button" class="tp-btn tp-btn-block" data-act="kpi" data-kpi="m-all">كل شحنات التاجر · ' + nf(st.all.length) + '</button>';
         html += '<button type="button" class="tp-btn tp-btn-block" data-act="statement-copy" data-id="' + m.id + '">جهّز كشف حساب يتنسخ</button>';
@@ -2759,6 +2811,17 @@ export function mountApp(root, opts) {
             c.height = Math.max(1, Math.round(v.videoHeight * scale));
             c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
             c.toBlob(function (b) { if (b) uploadProofBlob(id, b); else toast('مقدرتش أجهز الصورة'); }, 'image/jpeg', 0.72);
+        }
+        else if (act === 'reset-ask') { const k = el.getAttribute('data-kind'); S.confirmReset = (k === 'rider' ? 'r-' : k === 'merchant' ? 'm-' : 'a-') + (id || ''); render(); }
+        else if (act === 'reset-cancel') { S.confirmReset = ''; render(); }
+        else if (act === 'reset-confirm') {
+            const k = el.getAttribute('data-kind');
+            S.confirmReset = '';
+            if (!remote) { toast('الشاشة دي على النسخة الأونلاين فقط'); return; }
+            remote.adminReset(k, id || null)
+                .then(function () { return loadRemote(); })
+                .then(function () { render(); toast(k === 'admin' ? 'اتصفّرت صفحة المسؤول' : (k === 'rider' ? 'اتصفّر حساب المندوب' : 'اتصفّر حساب التاجر')); })
+                .catch(function (e) { toast((e && e.message) || 'مقدرتش أصفّر'); });
         }
         else if (act === 'need-arrive') { toast('سجّل الوصول الأول — «تم الوصول للعميل»'); render(); }
         else if (act === 'arrive') { S.sel = id; S.view = 'order'; S.confirmArrive = id; render(); window.scrollTo({ top: 0 }); }

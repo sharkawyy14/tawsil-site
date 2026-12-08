@@ -123,7 +123,7 @@ export function createBackend(cfg) {
     }
 
     async function loadAll() {
-        const [merchants, riders, orders, events, handovers, profiles, zones, settings, cats, adjs, proofs] = await Promise.all([
+        const [merchants, riders, orders, events, handovers, profiles, zones, settings, cats, adjs, proofs, resets] = await Promise.all([
             call('/rest/v1/merchants?select=id,name,phone,area,fee,commission_pct,price_tiers,active&order=name'),
             call('/rest/v1/riders?select=id,name,phone,active&order=name'),
             call('/rest/v1/orders_api?select=id,code,merchant_id,customer_name,customer_phone,address,area,cod,fee,commission,rider_fee,commission_mode,commission_value,maps_url,category,status,rider_id,created_at,delivered_at,cash_settled_at,track_token,failure_reason,price_history,postponed_until,postpone_note,arrived_at&order=created_at.desc&limit=500'),
@@ -135,6 +135,7 @@ export function createBackend(cfg) {
             call('/rest/v1/order_categories_api?select=name,sort&order=sort'),
             call('/rest/v1/rider_adjustments?select=id,rider_id,kind,order_id,amount_before,amount_after,delta,reason,created_by,at&order=at.desc&limit=200'),
             call('/rest/v1/rpc/order_proofs', { method: 'POST', body: {} }),
+            call('/rest/v1/resets?select=id,kind,target_id,at,amount,orders_count&order=at.desc&limit=200'),
         ]);
         const byOrder = {};
         (events || []).forEach((e) => {
@@ -183,6 +184,7 @@ export function createBackend(cfg) {
                 priceHistory: Array.isArray(o.price_history) ? o.price_history : [],
                 events: byOrder[o.id] || [{ s: o.status, at: o.created_at }],
             })),
+            resets: (resets || []).map((r) => ({ id: r.id, kind: r.kind, targetId: r.target_id || '', at: r.at, amount: r.amount === null ? null : Number(r.amount), ordersCount: r.orders_count || 0 })),
             handovers: (handovers || []).map((h) => ({
                 id: h.id, riderId: h.rider_id, amount: Number(h.amount), count: h.orders_count, at: h.at,
                 status: h.status || 'confirmed', claimedBy: h.claimed_by || '', confirmedAt: h.confirmed_at || null,
@@ -481,5 +483,9 @@ export function createBackend(cfg) {
         return rpc('admin_delete_category', { p_name: name });
     }
 
-    return { restore, refresh, signIn, signOut, profile, loadAll, createOrder, updateOrder, setOrderCategory, saveCategory, deleteCategory, updateMerchant, handover, track, createMerchant, createRider, createUser, adjustMoney, claimHandover, confirmHandover, rejectHandover, postponeOrder, undoOut, uploadProof, proofUrl, setUserPassword, setMyPassword, setUserActive, setUsername, deleteUser, saveMerchant, deleteMerchant, setMerchantActive, saveRider, deleteRider, setRiderActive, updateZones, deleteZone, saveZoneDefaults, session: () => session };
+    async function adminReset(kind, targetId) {
+        return call('/rest/v1/rpc/admin_reset', { method: 'POST', body: { p_kind: kind, p_target: targetId || null } });
+    }
+
+    return { restore, refresh, signIn, signOut, profile, loadAll, createOrder, updateOrder, setOrderCategory, saveCategory, deleteCategory, updateMerchant, handover, track, createMerchant, createRider, createUser, adjustMoney, claimHandover, confirmHandover, rejectHandover, postponeOrder, undoOut, uploadProof, proofUrl, setUserPassword, setMyPassword, setUserActive, setUsername, deleteUser, saveMerchant, deleteMerchant, setMerchantActive, saveRider, deleteRider, setRiderActive, updateZones, deleteZone, saveZoneDefaults, adminReset, session: () => session };
 }

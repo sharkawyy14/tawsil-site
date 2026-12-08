@@ -1,5 +1,5 @@
 /* توصيل — كاش التطبيق (ملفات الواجهة بس) + تحديث النسخة. زوّد الرقم مع كل إصدار. */
-const V = 'tawsil-v76';
+const V = 'tawsil-v77';
 const SHELL = ['./', './index.html', './app.js', './backend.js', './config.js', './style.css', './manifest.webmanifest', './icon-192.png', './icon-512.png', './fonts/cairo-arabic.woff2', './fonts/cairo-latin.woff2'];
 
 self.addEventListener('install', (e) => {
