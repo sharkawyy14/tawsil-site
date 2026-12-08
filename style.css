@@ -202,6 +202,8 @@ input, select, textarea, button { font-family: inherit; }
 .tp-facts .tp-wide { grid-column: 1 / -1; }
 .tp-assign select { font: inherit; font-size: 14px; border: 1px solid var(--hairline); border-radius: 13px; padding: 11px 12px; min-height: var(--tap); background: var(--card); color: inherit; width: 100%; box-sizing: border-box; }
 .tp-next { display: flex; flex-wrap: wrap; gap: 8px; }
+.tp-rider-card .tp-next { flex-direction: column; }
+.tp-rider-card .tp-next .tp-btn { width: 100%; }
 .tp-link { width: 100%; box-sizing: border-box; font: inherit; font-size: 12px; color: var(--ink-2); background: var(--raised); border: 1px solid var(--hairline); border-radius: 12px; padding: 11px; word-break: break-all; }
 textarea.tp-link { font-size: 13px; line-height: 1.7; color: var(--ink); }
 .tp-timeline { list-style: none; margin: 0; padding: 0; border-inline-start: 2px solid var(--raised); padding-inline-start: 16px; display: grid; gap: 13px; }
