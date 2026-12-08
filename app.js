@@ -141,7 +141,7 @@ document.addEventListener('click', function (ev) {
 /* الشحنة «مع المندوب» = لسه ما اتقفلتش: معاه أو في الطريق. أول ما تتسلّم أو تفشل أو ترجع للتاجر بتخرج من قايمة شغله. */
 const OPEN_WITH_RIDER = ['picked', 'out'];
 /* رقم نسخة الواجهة — بيتزود مع كل إصدار، وبيظهر في الإعدادات عشان نعرف الجهاز شايل أنهي نسخة */
-const APP_BUILD = 74;
+const APP_BUILD = 75;
 /* والقايمة التانية (التسليمات) بتاخد المقفول كله: اتسلّم أو اترفض أو رجع للتاجر — القايمتين متكاملتين */
 const CLOSED_OUTCOMES = ['delivered', 'failed'];
 
@@ -150,6 +150,7 @@ const FLOW = {
     warehouse: { label: 'في المخزن', cls: 'st-wh', next: [['picked', 'سلّمتها للمندوب'], ['returned', 'رجع للتاجر']] },
     picked: { label: 'مع المندوب', cls: 'st-picked', next: [['out', 'خرج للتوصيل'], ['returned', 'رجع للتاجر']] },
     out: { label: 'في الطريق', cls: 'st-out', next: [['delivered', 'اتسلّم والفلوس اتحصّلت'], ['failed', 'محاولة فاشلة']] },
+    arrived: { label: 'تم الوصول للعميل', cls: 'st-out', next: [] },
     delivered: { label: 'اتسلّم', cls: 'st-ok', next: [] },
     failed: { label: 'محاولة فاشلة', cls: 'st-bad', next: [['out', 'إعادة محاولة'], ['returned', 'رجع للتاجر']] },
     returned: { label: 'رجع للتاجر', cls: 'st-back', next: [] },
@@ -311,6 +312,7 @@ export function mountApp(root, opts) {
         proofUrls: {},
         camFor: '',
         confirmDeliver: '',
+        confirmArrive: '',
         pendingOrder: null,
         confirmPost: null,
         lastCode: '',
@@ -970,12 +972,13 @@ export function mountApp(root, opts) {
                 '</select>' + (r ? '<span class="tp-hint">' + nf(ordersInHand(r.id).length) + ' شحنة معاه دلوقتي</span>' : '') + '</div></section>';
         }
         const next = nextStatuses(o);
-        if (S.role === 'rider' && o.status === 'out') html += proofBlock(o);
+        if (S.role === 'rider' && o.status === 'out') html += (o.arrivedAt ? proofBlock(o) : arriveBlock(o));
         if (next.length) {
             html += '<section class="tp-sec"><h3>تحديث الحالة</h3><div class="tp-next">' +
                 next.map((n) => {
                     if (n[0] === 'failed') return '<button type="button" class="' + statusBtnCls('failed') + (S.failFor === o.id ? ' is-selected' : '') + '" data-act="ask-fail" data-id="' + o.id + '">' + n[1] + '</button>';
                     if (n[0] === 'delivered' && S.role === 'rider') {
+                        if (!o.arrivedAt) return '<button type="button" class="' + statusBtnCls('delivered', 'is-off') + '" data-act="need-arrive">' + n[1] + '</button>';
                         return '<button type="button" class="' + statusBtnCls('delivered', (S.proofPath[o.id] ? '' : 'is-off')) + '" data-act="deliver" data-id="' + o.id + '">' + n[1] + '</button>';
                     }
                     return '<button type="button" class="' + statusBtnCls(n[0]) + '" data-act="status" data-id="' + o.id + '" data-status="' + n[0] + '">' + n[1] + '</button>';
@@ -1540,7 +1543,9 @@ export function mountApp(root, opts) {
                 n[0] === 'failed'
                     ? '<button type="button" class="' + statusBtnCls('failed', 'tp-btn-sm') + (S.failFor === o.id ? ' is-selected' : '') + '" data-act="ask-fail" data-id="' + o.id + '">' + n[1] + '</button>'
                     : n[0] === 'delivered' && S.role === 'rider'
-                        ? '<button type="button" class="' + statusBtnCls('delivered', 'tp-btn-sm') + '" data-act="open" data-id="' + o.id + '">اتسلّم؟ افتح الشحنة وصوّر عند الباب</button>'
+                        ? (o.arrivedAt
+                            ? '<button type="button" class="' + statusBtnCls('delivered', 'tp-btn-sm') + '" data-act="open" data-id="' + o.id + '">اتسلّم؟ افتح الشحنة وصوّر عند الباب</button>'
+                            : '<button type="button" class="' + statusBtnCls('delivered', 'tp-btn-sm is-off') + '" data-act="arrive" data-id="' + o.id + '">تم الوصول للعميل</button>')
                         : '<button type="button" class="' + statusBtnCls(n[0], 'tp-btn-sm') + '" data-act="status" data-id="' + o.id + '" data-status="' + n[0] + '">' + n[1] + '</button>').join('') + '</div>';
         }
         html += '</section>';
@@ -1944,6 +1949,20 @@ export function mountApp(root, opts) {
     }
 
     /* صورة التسليم عند الباب: شرط قبل تسجيل الشحنة مسلّمة من المندوب */
+    /* الوصول للعميل: خطوة قبل التصوير والتسليم — بتتسجل بوقتها وبتظهر في سجل الشحنة */
+    function arriveBlock(o) {
+        let html = '<section class="tp-sec"><h3>الوصول للعميل</h3>';
+        if (S.confirmArrive === o.id) {
+            html += '<div class="tp-assign-confirm"><p>هتسجل إنك وصلت العميل في الشحنة <b>' + esc(o.code) + '</b>؟</p>' +
+                '<div class="tp-row-btns"><button type="button" class="tp-btn tp-btn-primary" data-act="arrive-confirm" data-id="' + o.id + '">أيوه، وصلت</button>' +
+                '<button type="button" class="tp-btn" data-act="arrive-cancel" data-id="' + o.id + '">إلغاء</button></div></div>';
+        } else {
+            html += '<button type="button" class="tp-btn tp-btn-block" data-act="arrive" data-id="' + o.id + '">تم الوصول للعميل</button>';
+        }
+        html += '</section>';
+        return html;
+    }
+
     function proofBlock(o) {
         const path = S.proofPath[o.id] || '';
         const busy = S.proofBusy === o.id;
@@ -2745,6 +2764,19 @@ export function mountApp(root, opts) {
             c.height = Math.max(1, Math.round(v.videoHeight * scale));
             c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
             c.toBlob(function (b) { if (b) uploadProofBlob(id, b); else toast('مقدرتش أجهز الصورة'); }, 'image/jpeg', 0.72);
+        }
+        else if (act === 'need-arrive') { toast('سجّل الوصول الأول — «تم الوصول للعميل»'); render(); }
+        else if (act === 'arrive') { S.sel = id; S.view = 'order'; S.confirmArrive = id; render(); window.scrollTo({ top: 0 }); }
+        else if (act === 'arrive-cancel') { S.confirmArrive = ''; render(); }
+        else if (act === 'arrive-confirm') {
+            const o = data.orders.find((x) => x.id === id);
+            S.confirmArrive = '';
+            if (!o) { render(); return; }
+            if (!remote) { toast('الشاشة دي على النسخة الأونلاين فقط'); render(); return; }
+            remote.updateOrder(o.id, { arrived_at: new Date().toISOString() })
+                .then(function () { return loadRemote(); })
+                .then(function () { render(); toast('اتسجل وصولك للعميل — صوّر عند الباب وسجّل التسليم'); })
+                .catch(remoteFail);
         }
         else if (act === 'deliver') {
             const o = data.orders.find((x) => x.id === id);

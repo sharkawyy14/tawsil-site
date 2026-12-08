@@ -126,7 +126,7 @@ export function createBackend(cfg) {
         const [merchants, riders, orders, events, handovers, profiles, zones, settings, cats, adjs, proofs] = await Promise.all([
             call('/rest/v1/merchants?select=id,name,phone,area,fee,commission_pct,price_tiers,active&order=name'),
             call('/rest/v1/riders?select=id,name,phone,active&order=name'),
-            call('/rest/v1/orders_api?select=id,code,merchant_id,customer_name,customer_phone,address,area,cod,fee,commission,rider_fee,commission_mode,commission_value,maps_url,category,status,rider_id,created_at,delivered_at,cash_settled_at,track_token,failure_reason,price_history,postponed_until,postpone_note&order=created_at.desc&limit=500'),
+            call('/rest/v1/orders_api?select=id,code,merchant_id,customer_name,customer_phone,address,area,cod,fee,commission,rider_fee,commission_mode,commission_value,maps_url,category,status,rider_id,created_at,delivered_at,cash_settled_at,track_token,failure_reason,price_history,postponed_until,postpone_note,arrived_at&order=created_at.desc&limit=500'),
             call('/rest/v1/order_events?select=order_id,status,note,at,photo&order=at&limit=5000'),
             call('/rest/v1/cash_handovers?select=id,rider_id,amount,orders_count,at,status,claimed_by,confirmed_at,reject_reason&order=at&limit=200'),
             call('/rest/v1/profiles?select=id,role,email,full_name,is_active,merchant_id,rider_id,username&order=created_at'),
@@ -179,6 +179,7 @@ export function createBackend(cfg) {
                 postponeNote: o.postpone_note || '',
                 deliveryPhoto: proofBy[o.id] || '',
                 postponedAt: postBy[o.id] || '',
+                arrivedAt: o.arrived_at || '',
                 priceHistory: Array.isArray(o.price_history) ? o.price_history : [],
                 events: byOrder[o.id] || [{ s: o.status, at: o.created_at }],
             })),
