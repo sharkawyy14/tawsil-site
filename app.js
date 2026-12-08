@@ -141,7 +141,7 @@ document.addEventListener('click', function (ev) {
 /* الشحنة «مع المندوب» = لسه ما اتقفلتش: معاه أو في الطريق. أول ما تتسلّم أو تفشل أو ترجع للتاجر بتخرج من قايمة شغله. */
 const OPEN_WITH_RIDER = ['picked', 'out'];
 /* رقم نسخة الواجهة — بيتزود مع كل إصدار، وبيظهر في الإعدادات عشان نعرف الجهاز شايل أنهي نسخة */
-const APP_BUILD = 84;
+const APP_BUILD = 85;
 /* والقايمة التانية (التسليمات) بتاخد المقفول كله: اتسلّم أو اترفض أو رجع للتاجر — القايمتين متكاملتين */
 const CLOSED_OUTCOMES = ['delivered', 'failed'];
 
@@ -314,6 +314,8 @@ export function mountApp(root, opts) {
         confirmDeliver: '',
         confirmArrive: '',
         confirmReset: '',
+        confirmDelRider: '',
+        wipeStage: '',
         pendingOrder: null,
         confirmPost: null,
         lastCode: '',
@@ -594,6 +596,50 @@ export function mountApp(root, opts) {
         return html;
     }
 
+    /* حذف المندوب نهائي: حسابه بيتشال، شحناته ترجع المخزن من غير مندوب، الشحنات والسجل والصور بتفضل */
+    function deleteRiderSection(r, cash, inHandN, allN) {
+        let html = '<section class="tp-sec tp-danger-sec"><h3>حذف المندوب</h3>';
+        if (S.confirmDelRider === r.id) {
+            html += '<div class="tp-assign-confirm">' +
+                '<p>هيتم حذف <b>' + esc(r.name) + '</b> نهائي، ومش هيرجع تاني.</p>' +
+                '<ul class="tp-kill-list">' +
+                '<li><span>حساب الدخول</span><span>هيتشال — مش هيدخل التطبيق</span></li>' +
+                '<li><span>شحناته (' + nf(allN) + ')</span><span>بتفضل زي ما هي، بس من غير مندوب</span></li>' +
+                (inHandN ? '<li><span>شحنات في العهدة (' + nf(inHandN) + ')</span><span>ترجع «في المخزن» وتسندها لمندوب تاني</span></li>' : '') +
+                (cash > 0 ? '<li><span>كاش معاه (' + money(cash) + ')</span><span>هيتقفل ويتسجل في التسليمات قبل الحذف</span></li>' : '') +
+                '</ul>' +
+                '<p>الشحنات اللي سلّمها وسجل الحالات والصور مش بتتمسح. مفيش رجوع بعد الحذف.</p>' +
+                '<div class="tp-row-btns"><button type="button" class="tp-btn tp-btn-danger" data-act="del-rider-full" data-id="' + r.id + '">أيوه، احذف المندوب</button>' +
+                '<button type="button" class="tp-btn" data-act="del-rider-cancel">إلغاء</button></div></div>';
+        } else {
+            html += '<p class="tp-hint">بيشيل حسابه من التطبيق، وشحناته اللي في العهدة ترجع «في المخزن» من غير مندوب عشان تسندها لحد تاني. الشحنات والصور والسجل بتفضل.</p>' +
+                '<button type="button" class="tp-btn tp-btn-danger tp-btn-block" data-act="del-rider-ask" data-id="' + r.id + '">حذف المندوب</button>';
+        }
+        html += '</section>';
+        return html;
+    }
+
+    /* تصفير كل حاجة: مسح كامل لبيانات التشغيل، وحساب المسؤول بس اللي بيفضل */
+    function wipeSection() {
+        const nOrders = (data.orders || []).length;
+        const nMerch = (data.merchants || []).length;
+        const nRiders = (data.riders || []).length;
+        let html = '<section class="tp-sec tp-danger-sec"><h3>تصفير كل حاجة</h3>';
+        html += '<p class="tp-hint">بيمسح كل بيانات التشغيل عشان تبدأ من الأول: كل الشحنات (' + nf(nOrders) + ') وسجلها وصورها، كل التجار (' + nf(nMerch) + ') وحساباتهم، كل المناديب (' + nf(nRiders) + ') وحساباتهم، والتصفيرات والتحصيلات.</p>' +
+            '<p class="tp-hint">مش هيفضل غير حساب المسؤول، وأسعار المناطق والتصنيفات والإعدادات.</p>';
+        if (S.wipeStage === 'confirm') {
+            html += '<div class="tp-assign-confirm">' +
+                '<p><b>مش هينفع ترجع تاني.</b> مفيش استرجاع من التطبيق بعد المسح.</p>' +
+                '<label>اكتب كلمة <b>امسح</b> في الخانة دي عشان تتأكد<input class="tp-wipe-input" id="wipe-word" placeholder="امسح" autocomplete="off" /></label>' +
+                '<div class="tp-row-btns"><button type="button" class="tp-btn tp-btn-danger" data-act="wipe-go">امسح كل حاجة نهائي</button>' +
+                '<button type="button" class="tp-btn" data-act="wipe-cancel">إلغاء</button></div></div>';
+        } else {
+            html += '<button type="button" class="tp-btn tp-btn-danger tp-btn-block" data-act="wipe-ask">تصفير كل حاجة</button>';
+        }
+        html += '</section>';
+        return html;
+    }
+
     async function loadRemote() {
         const d = await remote.loadAll();
         data = d;
@@ -862,6 +908,7 @@ export function mountApp(root, opts) {
         html += recent.length ? recent.map(orderCard).join('') : '<p class="tp-empty">مفيش أوردرات لسه.</p>';
         html += '</section>';
         if (S.role === 'admin') html += resetSection('admin', '', 'صفحة المسؤول');
+        if (S.role === 'admin') html += wipeSection();
         return html;
     }
 
@@ -1202,6 +1249,7 @@ export function mountApp(root, opts) {
             : '<p class="tp-empty">مفيش تسليمات كاش مسجلة.</p>';
         html += '</section>';
         if (S.role === 'admin') html += resetSection('rider', r.id, 'حساب ' + r.name);
+        if (S.role === 'admin') html += deleteRiderSection(r, cash, inHand.length, mineAll.length);
         return html;
     }
 
@@ -1258,7 +1306,7 @@ export function mountApp(root, opts) {
         });
         if (data.handovers.length) {
             html += '<section class="tp-sec"><h3>آخر التسليمات</h3><ul class="tp-mini">' +
-                data.handovers.slice(-6).reverse().map((h) => '<li><div><span>' + esc((riderOf(h.riderId) || {}).name || '') + ' · ' + nf(h.count) + ' أوردر</span><span>' + money(h.amount) + ' · ' + fmtWhen(h.at) + '</span></div></li>').join('') +
+                data.handovers.slice(-6).reverse().map((h) => '<li><div><span>' + esc((riderOf(h.riderId) || {}).name || h.riderName || '') + ' · ' + nf(h.count) + ' أوردر</span><span>' + money(h.amount) + ' · ' + fmtWhen(h.at) + '</span></div></li>').join('') +
                 '</ul></section>';
         }
         return html;
@@ -2829,6 +2877,45 @@ export function mountApp(root, opts) {
                 .then(function () { return loadRemote(); })
                 .then(function () { render(); toast(k === 'admin' ? 'اتصفّرت صفحة المسؤول' : (k === 'rider' ? 'اتصفّر حساب المندوب' : 'اتصفّر حساب التاجر')); })
                 .catch(function (e) { toast((e && e.message) || 'مقدرتش أصفّر'); });
+        }
+
+        else if (act === 'del-rider-ask') { S.confirmDelRider = id; S.confirmDel = ''; S.guardId = ''; S.guardText = ''; render(); }
+        else if (act === 'del-rider-cancel') { S.confirmDelRider = ''; render(); }
+        else if (act === 'del-rider-full') {
+            if (!remote || !remote.deleteRiderFull) { toast('الشاشة دي على النسخة الأونلاين بس'); return; }
+            remote.deleteRiderFull(id)
+                .then(function (res) {
+                    if (res && res.ok === false) { toast(res.reason === 'not_found' ? 'المندوب مش موجود' : 'مقدرتش أحذف المندوب'); return null; }
+                    S.confirmDelRider = '';
+                    S.riderDetailId = null; S.view = 'riders';
+                    return loadRemote().then(function () {
+                        render();
+                        toast('المندوب اتحذف · ' + nf(res.unassigned || 0) + ' شحنة رجعت المخزن من غير مندوب');
+                    });
+                })
+                .catch(function (e) { toast('مقدرتش أحذف المندوب: ' + (e && e.message ? e.message : 'خطأ')); });
+        }
+        else if (act === 'wipe-ask') { S.wipeStage = 'confirm'; render(); }
+        else if (act === 'wipe-cancel') { S.wipeStage = ''; render(); }
+        else if (act === 'wipe-go') {
+            const w = (field('wipe-word') || '').trim();
+            if (w !== 'امسح') { toast('اكتب كلمة «امسح» الأول'); return; }
+            if (!remote || !remote.wipeAll) { toast('الشاشة دي على النسخة الأونلاين بس'); return; }
+            S.wipeStage = '';
+            let photosOk = true;
+            remote.photoPaths()
+                .then(function (paths) {
+                    return remote.wipePhotos(paths || []).catch(function () { photosOk = false; });
+                })
+                .then(function () { return remote.wipeAll(); })
+                .then(function (res) {
+                    S.sel = null; S.selMerchant = null; S.riderDetailId = null; S.view = 'home';
+                    return loadRemote().then(function () {
+                        render();
+                        toast('اتمسح كل حاجة · ' + nf((res && res.orders) || 0) + ' شحنة و' + nf((res && res.merchants) || 0) + ' تاجر و' + nf((res && res.riders) || 0) + ' مندوب' + (photosOk ? '' : ' — الصور مقدرتش أمسحها من التخزين'));
+                    });
+                })
+                .catch(function (e) { toast('مقدرتش أصفّر: ' + (e && e.message ? e.message : 'خطأ')); });
         }
         else if (act === 'need-arrive') { toast('سجّل الوصول الأول — «تم الوصول للعميل»'); render(); }
         else if (act === 'arrive') { S.sel = id; S.view = 'order'; S.confirmArrive = id; render(); window.scrollTo({ top: 0 }); }

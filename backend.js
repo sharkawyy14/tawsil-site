@@ -128,7 +128,7 @@ export function createBackend(cfg) {
             call('/rest/v1/riders?select=id,name,phone,active&order=name'),
             call('/rest/v1/orders_api?select=id,code,merchant_id,customer_name,customer_phone,address,area,cod,fee,commission,rider_fee,commission_mode,commission_value,maps_url,category,status,rider_id,created_at,delivered_at,cash_settled_at,track_token,failure_reason,price_history,postponed_until,postpone_note,arrived_at&order=created_at.desc&limit=500'),
             call('/rest/v1/order_events?select=order_id,status,note,at,photo&order=at&limit=5000'),
-            call('/rest/v1/cash_handovers?select=id,rider_id,amount,orders_count,at,status,claimed_by,confirmed_at,reject_reason&order=at&limit=200'),
+            call('/rest/v1/cash_handovers?select=id,rider_id,rider_name,amount,orders_count,at,status,claimed_by,confirmed_at,reject_reason&order=at&limit=200'),
             call('/rest/v1/profiles?select=id,role,email,full_name,is_active,merchant_id,rider_id,username&order=created_at'),
             call('/rest/v1/zones_api?select=name,price,rider_fee,commission_mode,commission_value&order=name'),
             call('/rest/v1/app_settings?select=key,value&key=eq.zone_defaults'),
@@ -186,7 +186,7 @@ export function createBackend(cfg) {
             })),
             resets: (resets || []).map((r) => ({ id: r.id, kind: r.kind, targetId: r.target_id || '', at: r.at, amount: r.amount === null ? null : Number(r.amount), ordersCount: r.orders_count || 0 })),
             handovers: (handovers || []).map((h) => ({
-                id: h.id, riderId: h.rider_id, amount: Number(h.amount), count: h.orders_count, at: h.at,
+                id: h.id, riderId: h.rider_id, riderName: h.rider_name || '', amount: Number(h.amount), count: h.orders_count, at: h.at,
                 status: h.status || 'confirmed', claimedBy: h.claimed_by || '', confirmedAt: h.confirmed_at || null,
                 rejectReason: h.reject_reason || '',
             })),
@@ -483,9 +483,31 @@ export function createBackend(cfg) {
         return rpc('admin_delete_category', { p_name: name });
     }
 
+    /* حذف مندوب نهائي: الشحنات ترجع المخزن، الحساب يتشال */
+    async function deleteRiderFull(id) {
+        return rpc('admin_delete_rider_full', { p_id: id });
+    }
+    /* مسح كامل: أول حاجة نجيب مسارات الصور، نمسحها من التخزين، وبعدين نمسح البيانات */
+    async function photoPaths() {
+        return rpc('admin_photo_paths', {});
+    }
+    async function wipePhotos(paths) {
+        if (!paths || !paths.length) return true;
+        const res = await fetch(base + '/storage/v1/object/delivery-proofs', {
+            method: 'DELETE',
+            headers: { apikey: key, Authorization: 'Bearer ' + session.access_token, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ prefixes: paths }),
+        });
+        if (!res.ok) throw new Error('مسح الصور فشل: ' + String(await res.text()).slice(0, 120));
+        return true;
+    }
+    async function wipeAll() {
+        return rpc('admin_wipe_all', {});
+    }
+
     async function adminReset(kind, targetId) {
         return call('/rest/v1/rpc/admin_reset', { method: 'POST', body: { p_kind: kind, p_target: targetId || null } });
     }
 
-    return { restore, refresh, signIn, signOut, profile, loadAll, createOrder, updateOrder, setOrderCategory, saveCategory, deleteCategory, updateMerchant, handover, track, createMerchant, createRider, createUser, adjustMoney, claimHandover, confirmHandover, rejectHandover, postponeOrder, undoOut, uploadProof, proofUrl, setUserPassword, setMyPassword, setUserActive, setUsername, deleteUser, saveMerchant, deleteMerchant, setMerchantActive, saveRider, deleteRider, setRiderActive, updateZones, deleteZone, saveZoneDefaults, adminReset, session: () => session };
+    return { restore, refresh, signIn, signOut, profile, loadAll, createOrder, updateOrder, setOrderCategory, saveCategory, deleteCategory, updateMerchant, handover, track, createMerchant, createRider, createUser, adjustMoney, claimHandover, confirmHandover, rejectHandover, postponeOrder, undoOut, uploadProof, proofUrl, setUserPassword, setMyPassword, setUserActive, setUsername, deleteUser, saveMerchant, deleteMerchant, setMerchantActive, saveRider, deleteRider, deleteRiderFull, photoPaths, wipePhotos, wipeAll, setRiderActive, updateZones, deleteZone, saveZoneDefaults, adminReset, session: () => session };
 }
