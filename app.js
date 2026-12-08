@@ -141,7 +141,7 @@ document.addEventListener('click', function (ev) {
 /* الشحنة «مع المندوب» = لسه ما اتقفلتش: معاه أو في الطريق. أول ما تتسلّم أو تفشل أو ترجع للتاجر بتخرج من قايمة شغله. */
 const OPEN_WITH_RIDER = ['picked', 'out'];
 /* رقم نسخة الواجهة — بيتزود مع كل إصدار، وبيظهر في الإعدادات عشان نعرف الجهاز شايل أنهي نسخة */
-const APP_BUILD = 87;
+const APP_BUILD = 88;
 /* والقايمة التانية (التسليمات) بتاخد المقفول كله: اتسلّم أو اترفض أو رجع للتاجر — القايمتين متكاملتين */
 const CLOSED_OUTCOMES = ['delivered', 'failed'];
 
@@ -436,6 +436,12 @@ export function mountApp(root, opts) {
         const off2 = cairoOffsetMinutes(new Date(base - off * 60000));
         return new Date(base - off2 * 60000);
     }
+    /* النهاردة بتوقيت القاهرة (مش بتوقيت الجهاز) — نفس اللي الشيت بيحسب عليه */
+    function isTodayCairo(d) {
+        if (!d) return false;
+        const t = new Date(d).getTime();
+        return isFinite(t) && t >= cairoMidnight(0).getTime() && t < cairoMidnight(-1).getTime();
+    }
     /* تاريخ اليوم بتوقيت القاهرة على شكل YYYY-MM-DD، وأدوات الفترة اللي المندوب بيختارها */
     function todayStr() {
         const now = new Date();
@@ -570,16 +576,7 @@ export function mountApp(root, opts) {
             return !(isFinite(t) && t < cut);
         });
     }
-    /* صفحة المسؤول: أرقام الداشبورد بس اللي بتتصفّر، وقايمة الأوردرات بتفضل كاملة */
-    function dashOrders() {
-        const cut = resetCutoff('admin', '');
-        let list = visibleOrders();
-        if (cut) list = list.filter((o) => {
-            const t = new Date(o.createdAt).getTime();
-            return !(isFinite(t) && t < cut);
-        });
-        return list;
-    }
+    /* أرقام لوحة المسؤول بتتحسب على كل الشحنات من نص ليل القاهرة — التصفير مش بيخفيها */
     function resetSection(kind, id, name) {
         const cut = resetCutoff(kind, id);
         const key = (kind === 'rider' ? 'r-' : kind === 'merchant' ? 'm-' : 'a-') + id;
@@ -864,10 +861,10 @@ export function mountApp(root, opts) {
 
     /* ---------- views ---------- */
     function dashView() {
-        const list = dashOrders();
-        const today = list.filter((o) => isToday(o.createdAt));
+        const list = visibleOrders();
+        const today = list.filter((o) => isTodayCairo(o.createdAt));
         const delivered = today.filter((o) => o.status === 'delivered');
-        const failed = today.filter((o) => o.status === 'failed');
+        const failed = today.filter((o) => ['failed', 'returned'].includes(o.status));
         const collect = delivered.reduce((s, o) => s + o.cod, 0);
         const revenue = delivered.reduce((s, o) => s + o.fee + o.commission, 0);
         const custody = data.riders.reduce((s, r) => s + cashInHand(r.id), 0);
@@ -1148,7 +1145,7 @@ export function mountApp(root, opts) {
         if (!r) return '<p class="tp-empty">المندوب مش موجود. ارجع للمناديب واختار مندوب تاني.</p>';
         const inHand = ordersInHand(r.id).slice().sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
         const allDeliv = data.orders.filter((o) => o.riderId === r.id && o.status === 'delivered');
-        const todayDeliv = allDeliv.filter((o) => isToday(o.deliveredAt));
+        const todayDeliv = allDeliv.filter((o) => isTodayCairo(o.deliveredAt));
         const cash = cashInHand(r.id);
         const cashToday = todayDeliv.reduce((s, o) => s + o.cod, 0);
         const hands = data.handovers.filter((h) => h.riderId === r.id).slice().reverse();
@@ -1282,7 +1279,7 @@ export function mountApp(root, opts) {
             const off = r.active === false;
             const inHand = ordersInHand(r.id);
             const cash = cashInHand(r.id);
-            const done = data.orders.filter((o) => o.riderId === r.id && o.status === 'delivered' && isToday(o.deliveredAt));
+            const done = data.orders.filter((o) => o.riderId === r.id && o.status === 'delivered' && isTodayCairo(o.deliveredAt));
             html += '<section class="tp-rider-card is-tap" data-act="rider" data-id="' + r.id + '">' +
                 '<div class="tp-rider-head"><div><b>' + esc(r.name) + (off ? ' · موقوف' : '') + '</b><span dir="ltr">' + esc(r.phone) + '</span></div>' +
                 '<div class="tp-rider-nums"><b>' + nf(inHand.length) + '</b><span>في العهدة</span></div>' +
@@ -1944,11 +1941,11 @@ export function mountApp(root, opts) {
         'm-moving': { title: 'شغال دلوقتي', scope: 'merchant', pick: (st) => st.moving },
         'm-cod': { title: 'تحصيل من العملاء', scope: 'merchant', pick: (st) => st.done },
         'm-fee': { title: 'مصاريف التوصيل', scope: 'merchant', pick: (st) => st.done },
-        'd-today': { title: 'أوردرات النهاردة', scope: 'all', pick: () => visibleOrders().filter((o) => isToday(o.createdAt)) },
-        'd-delivered': { title: 'اتسلّم النهاردة', scope: 'all', pick: () => visibleOrders().filter((o) => o.status === 'delivered' && isToday(o.deliveredAt)) },
+        'd-today': { title: 'أوردرات النهاردة', scope: 'all', pick: () => visibleOrders().filter((o) => isTodayCairo(o.createdAt)) },
+        'd-delivered': { title: 'اتسلّم النهاردة', scope: 'all', pick: () => visibleOrders().filter((o) => o.status === 'delivered' && isTodayCairo(o.deliveredAt)) },
         'd-failed': { title: 'فشل أو مرتجع', scope: 'all', pick: () => visibleOrders().filter((o) => ['failed', 'returned'].includes(o.status)) },
-        'd-cod': { title: 'تحصيل عملاء النهاردة', scope: 'all', pick: () => visibleOrders().filter((o) => o.status === 'delivered' && isToday(o.deliveredAt)) },
-        'd-revenue': { title: 'إيراد توصيل النهاردة', scope: 'all', pick: () => visibleOrders().filter((o) => o.status === 'delivered' && isToday(o.deliveredAt)) },
+        'd-cod': { title: 'تحصيل عملاء النهاردة', scope: 'all', pick: () => visibleOrders().filter((o) => o.status === 'delivered' && isTodayCairo(o.deliveredAt)) },
+        'd-revenue': { title: 'إيراد توصيل النهاردة', scope: 'all', pick: () => visibleOrders().filter((o) => o.status === 'delivered' && isTodayCairo(o.deliveredAt)) },
         'r-inhand': { title: 'شحنات معاك', scope: 'rider', filter: (o) => OPEN_WITH_RIDER.includes(o.status) },
         'r-rd-done': { title: 'شحنات سلّمها', scope: 'rider', filter: (o) => o.status === 'delivered' },
         'r-rd-post': { title: 'شحنات أجّلها', scope: 'rider', filter: (o) => o.status !== 'returned' && !!postWhen(o) && OPEN_WITH_RIDER.includes(o.status) },
@@ -1957,7 +1954,7 @@ export function mountApp(root, opts) {
         'r-post': { title: 'شحنات مؤجّلة', scope: 'rider', filter: (o) => !!postWhen(o) && OPEN_WITH_RIDER.includes(o.status) },
         'r-done-all': { title: 'شحنات مستلمة', scope: 'rider', filter: (o) => o.status === 'delivered' },
         'r-fail': { title: 'شحنات فاشلة', scope: 'rider', filter: (o) => o.status === 'failed' },
-        'r-done': { title: 'سلّمتها النهاردة', scope: 'rider', filter: (o) => o.status === 'delivered' && isToday(o.deliveredAt) },
+        'r-done': { title: 'سلّمتها النهاردة', scope: 'rider', filter: (o) => o.status === 'delivered' && isTodayCairo(o.deliveredAt) },
         'r-cash': { title: 'كاش التحصيل معاك', scope: 'rider', filter: (o) => o.status === 'delivered' && !o.cashSettledAt },
         'r-day-done': { title: 'سلّمها النهاردة', scope: 'rider', filter: (o) => o.status === 'delivered' && inRiderPeriod(o.deliveredAt || closedAt(o)) },
         'r-day-post': { title: 'أجّلها النهاردة', scope: 'rider', filter: (o) => !!postWhen(o) && inRiderPeriod(o.postponedAt || closedAt(o)) },
