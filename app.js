@@ -141,7 +141,7 @@ document.addEventListener('click', function (ev) {
 /* الشحنة «مع المندوب» = لسه ما اتقفلتش: معاه أو في الطريق. أول ما تتسلّم أو تفشل أو ترجع للتاجر بتخرج من قايمة شغله. */
 const OPEN_WITH_RIDER = ['picked', 'out'];
 /* رقم نسخة الواجهة — بيتزود مع كل إصدار، وبيظهر في الإعدادات عشان نعرف الجهاز شايل أنهي نسخة */
-const APP_BUILD = 71;
+const APP_BUILD = 73;
 /* والقايمة التانية (التسليمات) بتاخد المقفول كله: اتسلّم أو اترفض أو رجع للتاجر — القايمتين متكاملتين */
 const CLOSED_OUTCOMES = ['delivered', 'failed'];
 
@@ -1031,9 +1031,12 @@ export function mountApp(root, opts) {
         }
         html += '</section>';
         }
-        html += '<section class="tp-sec"><h3>سجل الحالة</h3><ol class="tp-timeline">' +
-            (o.events || []).map((e) => '<li><b>' + (FLOW[e.s] || {}).label + '</b>' + (e.note ? ' <small class="tp-sub">' + esc(e.note) + '</small>' : '') + (e.photo ? ' <small class="tp-sub">📷 صورة التسليم</small>' : '') + '<span>' + fmtWhen(e.at) + '</span></li>').join('') +
-            '</ol></section>';
+        /* سجل الحالة للمسؤول والتاجر — المندوب محتاج الأفعال بس */
+        if (S.role !== 'rider') {
+            html += '<section class="tp-sec"><h3>سجل الحالة</h3><ol class="tp-timeline">' +
+                (o.events || []).map((e) => '<li><b>' + (FLOW[e.s] || {}).label + '</b>' + (e.note ? ' <small class="tp-sub">' + esc(e.note) + '</small>' : '') + (e.photo ? ' <small class="tp-sub">📷 صورة التسليم</small>' : '') + '<span>' + fmtWhen(e.at) + '</span></li>').join('') +
+                '</ol></section>';
+        }
         return html;
     }
 
@@ -1649,9 +1652,7 @@ export function mountApp(root, opts) {
             '<button type="button" class="tp-btn tp-btn-primary" data-act="go" data-view="assigned">المسندة ليّ · ' + nf(openPlain.length) + '</button>' +
             '<button type="button" class="tp-btn" data-act="go" data-view="deliveries">الشحنات اللي اتسلّمت · ' + nf(deliveredAll.length) + '</button>' +
             '</div>';
-        if (postponed.length) {
-            html += '<button type="button" class="tp-btn tp-btn-block tp-post-entry" data-act="go" data-view="postponed">الشحنات المؤجلة · ' + nf(postponed.length) + '</button>';
-        }
+        html += '<button type="button" class="tp-btn tp-btn-block tp-post-entry" data-act="go" data-view="postponed">الشحنات المؤجلة · ' + nf(postponed.length) + '</button>';
         return html;
     }
 
@@ -1781,7 +1782,7 @@ export function mountApp(root, opts) {
 
     /* ---------- shell ---------- */
     function tabList() {
-        if (S.role === 'rider') return [['rider', 'شغلي'], ['assigned', 'المسندة ليّ'], ['postponed', 'المؤجلة'], ['deliveries', 'اتسلّمت']];
+        if (S.role === 'rider') return [];
         if (S.role === 'merchant') return [['new', 'أوردر جديد'], ['orders', 'شحناتي'], ['merchant', 'حسابي']];
         return [['new', 'أوردر جديد'], ['dash', 'الرئيسية'], ['orders', 'أوردرات'], ['riders', 'مناديب'], ['merchants', 'تجار'], ['users', 'مستخدمين'], ['track', 'تتبع']];
     }
@@ -2086,8 +2087,10 @@ export function mountApp(root, opts) {
             (canBack ? '' : '<div class="tp-sub">' + (S.role === 'admin' ? 'مسؤول' : S.role === 'merchant' ? 'تاجر' : 'مندوب') + '</div>') +
             '</div>' +
             '<button type="button" class="tp-gear" data-act="go" data-view="settings" aria-label="الإعدادات">⚙</button></header>';
-        html += '<nav class="tp-tabs">' + tabs.map((t) =>
-            '<button type="button" class="' + (active === t[0] ? 'is-on' : '') + '" data-act="go" data-view="' + t[0] + '">' + t[1] + '</button>').join('') + '</nav>';
+        if (tabs.length) {
+            html += '<nav class="tp-tabs">' + tabs.map((t) =>
+                '<button type="button" class="' + (active === t[0] ? 'is-on' : '') + '" data-act="go" data-view="' + t[0] + '">' + t[1] + '</button>').join('') + '</nav>';
+        }
         if (S.role !== 'rider') html += refreshBar();
         if (S.pendingAssign) html += assignConfirmBar();
         html += '<main class="tp-main">' + body + '</main>';
