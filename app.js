@@ -141,7 +141,7 @@ document.addEventListener('click', function (ev) {
 /* الشحنة «مع المندوب» = لسه ما اتقفلتش: معاه أو في الطريق. أول ما تتسلّم أو تفشل أو ترجع للتاجر بتخرج من قايمة شغله. */
 const OPEN_WITH_RIDER = ['picked', 'out'];
 /* رقم نسخة الواجهة — بيتزود مع كل إصدار، وبيظهر في الإعدادات عشان نعرف الجهاز شايل أنهي نسخة */
-const APP_BUILD = 85;
+const APP_BUILD = 86;
 /* والقايمة التانية (التسليمات) بتاخد المقفول كله: اتسلّم أو اترفض أو رجع للتاجر — القايمتين متكاملتين */
 const CLOSED_OUTCOMES = ['delivered', 'failed'];
 
@@ -1294,7 +1294,7 @@ export function mountApp(root, opts) {
                 '</section>';
             html += '<div class="tp-user-btns">' +
                 '<button type="button" class="tp-btn" data-act="edit-rider" data-id="' + r.id + '">' + (S.editRider === r.id ? 'إلغاء التعديل' : 'تعديل') + '</button>' +
-                '<button type="button" class="tp-btn" data-act="del-rider" data-id="' + r.id + '">' + (S.confirmDel === 'r-' + r.id ? 'متأكد؟ اضغط تاني' : 'حذف') + '</button>' +
+                '<button type="button" class="tp-btn tp-btn-danger" data-act="del-rider-ask" data-id="' + r.id + '">حذف</button>' +
                 '<button type="button" class="tp-btn" data-act="toggle-rider" data-id="' + r.id + '" data-active="' + (off ? '0' : '1') + '">' + (off ? 'تفعيل' : 'تعطيل') + '</button>' +
                 (acctOf[r.id]
                     ? '<span class="tp-ok-line">حساب: @' + esc(acctOf[r.id].username || '') + '</span>'
@@ -1302,6 +1302,7 @@ export function mountApp(root, opts) {
                 '</div>';
             if (S.acctFor === 'rider-' + r.id) html += acctForm('rider', r);
             if (S.editRider === r.id) html += riderEditForm(r);
+            if (S.confirmDelRider === r.id) html += deleteRiderSection(r, cash, inHand.length, data.orders.filter((o) => o.riderId === r.id && o.status !== 'returned').length);
             if (S.guardId === r.id && S.guardText) html += guardBox(r.id, 'rider', off);
         });
         if (data.handovers.length) {
@@ -2676,7 +2677,7 @@ export function mountApp(root, opts) {
                 })
                 .catch(function (e) { toast('مقدرتش أحفظ التعديل: ' + (e && e.message ? e.message : 'خطأ')); });
         } else if (act === 'del-rider') {
-            if (S.confirmDel !== 'r-' + id) { S.confirmDel = 'r-' + id; S.guardId = ''; S.guardText = ''; render(); return; }
+            S.confirmDelRider = id; S.guardId = ''; S.guardText = ''; render(); return;
             S.confirmDel = '';
             if (!remote || !remote.deleteRider) { toast('الشاشة دي على النسخة الأونلاين بس'); return; }
             remote.deleteRider(id)
