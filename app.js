@@ -159,7 +159,7 @@ document.addEventListener('click', function (ev) {
 /* الشحنة «مع المندوب» = لسه ما اتقفلتش: معاه أو في الطريق. أول ما تتسلّم أو تفشل أو ترجع للتاجر بتخرج من قايمة شغله. */
 const OPEN_WITH_RIDER = ['picked', 'out'];
 /* رقم نسخة الواجهة — بيتزود مع كل إصدار، وبيظهر في الإعدادات عشان نعرف الجهاز شايل أنهي نسخة */
-const APP_BUILD = 66;
+const APP_BUILD = 67;
 /* والقايمة التانية (التسليمات) بتاخد المقفول كله: اتسلّم أو اترفض أو رجع للتاجر — القايمتين متكاملتين */
 const CLOSED_OUTCOMES = ['delivered', 'failed'];
 
@@ -385,6 +385,8 @@ export function mountApp(root, opts) {
         S.failFor = '';
         S.pendingFail = null;
         S.camFor = '';
+        S.confirmPostCancel = '';
+        S.postponeFor = '';
         if (S.role !== 'rider') return;
         pushHist();
         S.view = 'assigned';
@@ -990,7 +992,10 @@ export function mountApp(root, opts) {
             html += '<section class="tp-sec"><h3>تأجيل الشحنة</h3>';
             if (postWhen(o)) {
                 html += '<p class="tp-hint">الشحنة مؤجلة لـ <b>' + esc(fmtPost(postWhen(o))) + '</b>' + (o.postponeNote ? ' — ' + esc(o.postponeNote) : '') + '، ولسه معاك.</p>' +
-                    '<button type="button" class="tp-btn tp-btn-block" data-act="postpone-cancel" data-id="' + o.id + '">إلغاء التأجيل</button>';
+                    '<div class="tp-row-btns">' +
+                    '<button type="button" class="tp-btn" data-act="postpone-form" data-id="' + o.id + '">' + (S.postponeFor === o.id ? 'إلغاء' : 'تأجيل لموعد تاني') + '</button>' +
+                    '<button type="button" class="tp-btn" data-act="postpone-cancel" data-id="' + o.id + '">' + (S.confirmPostCancel === o.id ? 'متأكد؟ اضغط تاني' : 'إلغاء التأجيل') + '</button>' +
+                    '</div>';
             } else {
                 html += '<p class="tp-hint">لو مش هتقدر تسلّمها النهاردة، أجّلها وتبقى معاك لحد التاريخ اللي تختاره.</p>' +
                     '<button type="button" class="tp-btn tp-btn-block" data-act="postpone-form" data-id="' + o.id + '">' + (S.postponeFor === o.id ? 'إلغاء' : 'تأجيل الشحنة') + '</button>';
@@ -1641,6 +1646,9 @@ export function mountApp(root, opts) {
             '<button type="button" class="tp-btn tp-btn-primary" data-act="go" data-view="assigned">المسندة ليّ · ' + nf(openPlain.length) + '</button>' +
             '<button type="button" class="tp-btn" data-act="go" data-view="deliveries">الشحنات اللي اتسلّمت · ' + nf(deliveredAll.length) + '</button>' +
             '</div>';
+        if (postponed.length) {
+            html += '<button type="button" class="tp-btn tp-btn-block tp-post-entry" data-act="go" data-view="postponed">الشحنات المؤجلة · ' + nf(postponed.length) + '</button>';
+        }
         return html;
     }
 
@@ -1654,6 +1662,23 @@ export function mountApp(root, opts) {
         html += active.length
             ? active.map(riderOrderCard).join('')
             : '<p class="tp-empty">مفيش شحنات مسندة ليك دلوقتي. المسؤول بيسندلك الشحنات.</p>';
+        return html;
+    }
+
+    /* المؤجلة: نفس شغل المندوب بس مستنية تاريخ، وبيتحكم فيها من هنا — تسليم أو تأجيل تاني أو محاولة فاشلة */
+    function postponedView() {
+        const rid = myRiderId();
+        const when = (o) => {
+            const t = new Date(postWhen(o)).getTime();
+            return isFinite(t) ? t : 0;
+        };
+        const list = data.orders.filter((o) => o.riderId === rid && OPEN_WITH_RIDER.includes(o.status) && !!postWhen(o))
+            .sort((a, b) => when(a) - when(b));
+        let html = '<h2 class="tp-h2">الشحنات المؤجلة</h2>';
+        html += refreshBar();
+        html += list.length
+            ? list.map(riderOrderCard).join('')
+            : '<p class="tp-empty">مفيش شحنات مؤجلة دلوقتي. اللي تأجّله بيظهر هنا.</p>';
         return html;
     }
 
@@ -1753,7 +1778,7 @@ export function mountApp(root, opts) {
 
     /* ---------- shell ---------- */
     function tabList() {
-        if (S.role === 'rider') return [['rider', 'شغلي'], ['assigned', 'المسندة ليّ'], ['deliveries', 'اتسلّمت']];
+        if (S.role === 'rider') return [['rider', 'شغلي'], ['assigned', 'المسندة ليّ'], ['postponed', 'المؤجلة'], ['deliveries', 'اتسلّمت']];
         if (S.role === 'merchant') return [['new', 'أوردر جديد'], ['orders', 'شحناتي'], ['merchant', 'حسابي']];
         return [['new', 'أوردر جديد'], ['dash', 'الرئيسية'], ['orders', 'أوردرات'], ['riders', 'مناديب'], ['merchants', 'تجار'], ['users', 'مستخدمين'], ['track', 'تتبع']];
     }
@@ -1795,6 +1820,7 @@ export function mountApp(root, opts) {
         if (S.view === 'settings') return 'الإعدادات';
         if (S.view === 'rider') return 'شغلي';
         if (S.view === 'assigned') return 'المسندة ليّ';
+        if (S.view === 'postponed') return 'الشحنات المؤجلة';
         if (S.view === 'deliveries') return 'اتسلّمت';
         if (S.view === 'list') return S.listTitle || 'الأوردرات';
         return 'توصيل';
@@ -2028,6 +2054,7 @@ export function mountApp(root, opts) {
         let body = '';
         if (S.view === 'rider') body = riderView();
         else if (S.view === 'assigned') body = assignedView();
+        else if (S.view === 'postponed') body = postponedView();
         else if (S.view === 'deliveries') body = deliveriesView();
         else if (S.view === 'dash') body = dashView();
         else if (S.view === 'orders') body = ordersView();
@@ -2269,10 +2296,13 @@ export function mountApp(root, opts) {
         } else if (act === 'postpone-cancel') {
             S.confirmPost = null;
             if (S.postponeFor === id) { S.postponeFor = ''; render(); return; }
+            /* إلغاء التأجيل بيرجّع الشحنة عادية — محتاج تأكيد برضه */
+            if (S.confirmPostCancel !== id) { S.confirmPostCancel = id; render(); return; }
+            S.confirmPostCancel = '';
             if (!remote) { toast('الشاشة دي على النسخة الأونلاين بس'); return; }
             remote.postponeOrder(id, null, '')
                 .then(function () { return loadRemote(); })
-                .then(function () { toast('اتشال التأجيل، الشحنة رجعت عادية'); })
+                .then(function () { afterRiderClose(); render(); toast('اتشال التأجيل، الشحنة رجعت «المسندة ليّ»'); })
                 .catch(remoteFail);
         } else if (act === 'claim-handover') {
             /* المندوب بيقول إنه سلّم الكاش — التأكيد عند المسؤول */
@@ -2673,7 +2703,7 @@ export function mountApp(root, opts) {
             S.pendingFail = null;
             if (!o) { render(); return; }
             if (remote) {
-                remote.updateOrder(o.id, { status: 'failed', failure_reason: pf.reason })
+                remote.updateOrder(o.id, { status: 'failed', failure_reason: pf.reason, postponed_at: null, postponed_until: null, postpone_note: '' })
                     .then(function () { return loadRemote(); })
                     .then(function () { afterRiderClose(); render(); toast('اتسجلت محاولة فاشلة: ' + pf.reason); })
                     .catch(function (e) { render(); remoteFail(e); });
@@ -2729,7 +2759,7 @@ export function mountApp(root, opts) {
             const proof = S.proofPath[o.id] || '';
             if (!proof) { toast('الصورة اتشالت — صوّر تاني'); render(); return; }
             if (!remote) { toast('الشاشة دي على النسخة الأونلاين فقط'); return; }
-            remote.updateOrder(o.id, { status: 'delivered', delivery_photo: proof })
+            remote.updateOrder(o.id, { status: 'delivered', delivery_photo: proof, postponed_at: null, postponed_until: null, postpone_note: '' })
                 .then(function () { delete S.proofPath[o.id]; return loadRemote(); })
                 .then(function () { afterRiderClose(); render(); toast('اتسجل التسليم مع صورة الباب — خد الشحنة اللي بعدها'); })
                 .catch(remoteFail);
