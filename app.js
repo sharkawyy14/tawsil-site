@@ -141,7 +141,7 @@ document.addEventListener('click', function (ev) {
 /* الشحنة «مع المندوب» = لسه ما اتقفلتش: معاه أو في الطريق. أول ما تتسلّم أو تفشل أو ترجع للتاجر بتخرج من قايمة شغله. */
 const OPEN_WITH_RIDER = ['picked', 'out'];
 /* رقم نسخة الواجهة — بيتزود مع كل إصدار، وبيظهر في الإعدادات عشان نعرف الجهاز شايل أنهي نسخة */
-const APP_BUILD = 78;
+const APP_BUILD = 79;
 /* والقايمة التانية (التسليمات) بتاخد المقفول كله: اتسلّم أو اترفض أو رجع للتاجر — القايمتين متكاملتين */
 const CLOSED_OUTCOMES = ['delivered', 'failed'];
 
@@ -355,9 +355,7 @@ export function mountApp(root, opts) {
     function afterReset(o, kind, id) {
         const cut = resetCutoff(kind, id);
         if (!cut) return true;
-        const closed = CLOSED_OUTCOMES.includes(o.status) || o.status === 'returned';
-        if (!closed) return true;
-        const t = new Date(o.deliveredAt || closedAt(o) || o.createdAt).getTime();
+        const t = new Date(o.createdAt).getTime();
         return !(isFinite(t) && t < cut);
     }
     function visibleOrders() {
@@ -566,9 +564,7 @@ export function mountApp(root, opts) {
         const cut = S.role === 'rider' ? resetCutoff('rider', S.riderId) : resetCutoff('merchant', S.merchantId);
         if (!cut) return;
         data.orders = data.orders.filter((o) => {
-            const closed = CLOSED_OUTCOMES.includes(o.status) || o.status === 'returned';
-            if (!closed) return true;
-            const t = new Date(o.deliveredAt || closedAt(o) || o.createdAt).getTime();
+            const t = new Date(o.createdAt).getTime();
             return !(isFinite(t) && t < cut);
         });
     }
@@ -577,9 +573,7 @@ export function mountApp(root, opts) {
         const cut = resetCutoff('admin', '');
         let list = visibleOrders();
         if (cut) list = list.filter((o) => {
-            const closed = CLOSED_OUTCOMES.includes(o.status) || o.status === 'returned';
-            if (!closed) return true;
-            const t = new Date(o.deliveredAt || closedAt(o) || o.createdAt).getTime();
+            const t = new Date(o.createdAt).getTime();
             return !(isFinite(t) && t < cut);
         });
         return list;
