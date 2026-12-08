@@ -141,7 +141,7 @@ document.addEventListener('click', function (ev) {
 /* الشحنة «مع المندوب» = لسه ما اتقفلتش: معاه أو في الطريق. أول ما تتسلّم أو تفشل أو ترجع للتاجر بتخرج من قايمة شغله. */
 const OPEN_WITH_RIDER = ['picked', 'out'];
 /* رقم نسخة الواجهة — بيتزود مع كل إصدار، وبيظهر في الإعدادات عشان نعرف الجهاز شايل أنهي نسخة */
-const APP_BUILD = 83;
+const APP_BUILD = 84;
 /* والقايمة التانية (التسليمات) بتاخد المقفول كله: اتسلّم أو اترفض أو رجع للتاجر — القايمتين متكاملتين */
 const CLOSED_OUTCOMES = ['delivered', 'failed'];
 
@@ -1679,7 +1679,7 @@ export function mountApp(root, opts) {
         const sum = riderSummary(rid);
         let html = riderPeriodBar() + '<div class="tp-hero tp-hero-rider">' +
             '<div class="tp-hero-label">' + esc(me.name) + ' · ' + esc(fmtPeriodDay(per.from)) + (per.to !== per.from ? ' → ' + esc(fmtPeriodDay(per.to)) : '') + '</div>' +
-            '<div class="tp-total"><b>' + nf(perTotal) + '</b></div>' +
+            '<div class="tp-total"><b>' + nf(perTotal) + '</b><span>عدد الأوردرات</span></div>' +
             '<div class="tp-brk-row two">' +
             pill('ok', 'سلّم', doneToday.length, 'r-day-done') +
             pill('post', 'أجّل', postToday.length, 'r-day-post') +
